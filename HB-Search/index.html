@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>HB - Search</title>
+    <link rel="icon" type="image/x-icon" href="assets/bouncer.png">
+    <style>
+        body {
+            margin: 0;
+            height: 100vh;
+            overflow: hidden;
+            font-family: Arial, sans-serif;
+        }
+
+        /* Background */
+        .bg {
+            position: fixed;
+            inset: 0;
+            background: url("assets/Boucer4k.jpg") no-repeat center/cover;
+            animation: zoom 25s infinite alternate ease-in-out;
+            z-index: -2;
+        }
+
+        .overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.6);
+            z-index: -1;
+        }
+
+        @keyframes zoom {
+            from { transform: scale(1); }
+            to { transform: scale(1.15); }
+        }
+
+        /* Center */
+        .search-container {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+        }
+
+        .logo {
+            width: 150px;
+            margin-bottom: 10px;
+        }
+
+        /* Engine list */
+        .engine-list {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .engine-item {
+            padding: 6px 14px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.25);
+            color: white;
+
+            box-shadow:
+                inset 0 0 6px rgba(255,255,255,0.2),
+                0 3px 10px rgba(0,0,0,0.3);
+
+            transition: 0.2s;
+        }
+
+        .engine-item:hover {
+            transform: scale(1.05);
+        }
+
+        /* Search */
+        .search-box {
+            position: relative;
+            width: 600px;
+            margin: auto;
+        }
+
+        .search-box input {
+            width: 100%;
+            padding: 10px 25px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(20px);
+            color: white;
+            font-size: 18px;
+            outline: none;
+
+            box-shadow:
+                0 10px 40px rgba(0, 0, 0, 0.4),
+                inset 0 0 12px rgba(255, 255, 255, 0.08);
+
+            transition: 0.3s;
+        }
+
+        .search-box input:focus {
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        /* Dynamic Tag */
+        #tag {
+            position: absolute;
+            left: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            padding: 5px 14px;
+            border-radius: 5px;
+            font-size: 13px;
+            font-weight: bold;
+            display: none;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            color: white;
+            box-shadow:
+                inset 0 0 6px rgba(255, 255, 255, 0.2),
+                0 3px 10px rgba(0, 0, 0, 0.3);
+            pointer-events: none;
+        }
+
+        /* Footer */
+        .digits {
+            margin-top: 25px;
+            opacity: 0.8;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="bg"></div>
+    <div class="overlay"></div>
+
+    <div class="search-container">
+
+        <img src="assets/bouncer.png" class="logo">
+
+        <!-- ENGINE LIST -->
+        <div id="engineList" class="engine-list"></div>
+
+        <div class="search-box">
+            <input id="searchInput" type="text" placeholder="Search..." autocomplete="off">
+            <span id="tag"></span>
+        </div>
+
+        <div class="digits">
+            <img src="assets/2.gif">
+            <img src="assets/0.gif">
+            <img src="assets/2.gif">
+            <img src="assets/6.gif">
+        </div>
+    </div>
+
+<script>
+const input = document.getElementById("searchInput");
+const tag = document.getElementById("tag");
+const engineList = document.getElementById("engineList");
+
+const engines = {
+    yt: { name: "YouTube", color: "rgba(255,0,0,0.25)", url: "https://www.youtube.com/results?search_query=" },
+    gg: { name: "Google", color: "rgba(66,133,244,0.25)", url: "https://www.google.com/search?q=" },
+    sb: { name: "Safebooru", color: "rgb(0, 111, 250)", url: "https://safebooru.org/index.php?page=post&s=list&tags=" },
+    gif: { name: "Tenor", color: "rgb(74, 173, 254)", url: "https://tenor.com/en-GB/search/" },
+    an: { name: "9anime", color: "rgb(135, 69, 228)", url: "https://9animetv.to/search?keyword=" },
+    st: { name: "SteamGriddb", color: "rgb(88, 167, 222)", url: "https://www.steamgriddb.com/search/grids?term=" },
+    hd: { name: "HDtoday", color: "rgb(254, 167, 9)", url: "https://hdtodayz.to/search/" },
+    ft: { name: "FitGirl", color: "rgb(36, 137, 13)", url: "https://fitgirl-repacks.site/?s=" },
+    all: { name: "ALL", color: "rgb(0, 0, 0)", url: "" }
+};
+
+let currentEngine = null;
+let backspaceCount = 0;
+
+function updatePadding() {
+    if (tag.style.display === "inline-block") {
+        input.style.paddingLeft = (tag.offsetWidth + 30) + "px";
+    } else {
+        input.style.paddingLeft = "25px";
+    }
+}
+
+/* BUILD TAG LIST */
+function renderEngines() {
+    engineList.innerHTML = "";
+
+    Object.entries(engines).forEach(([key, engine]) => {
+        const item = document.createElement("div");
+        item.className = "engine-item";
+        item.textContent = engine.name;
+        item.style.background = engine.color;
+
+        item.onclick = () => {
+            currentEngine = engine;
+
+            tag.textContent = engine.name;
+            tag.style.background = engine.color;
+            tag.style.display = "inline-block";
+
+            input.value = "";
+            engineList.style.display = "none";
+
+            setTimeout(updatePadding, 0);
+        };
+
+        engineList.appendChild(item);
+    });
+}
+
+function updateEngineVisibility() {
+    engineList.style.display = currentEngine ? "none" : "flex";
+}
+
+renderEngines();
+
+/* DETECTION */
+input.addEventListener("input", () => {
+    const value = input.value.trim();
+
+    if (!currentEngine && engines[value]) {
+        currentEngine = engines[value];
+
+        tag.textContent = currentEngine.name;
+        tag.style.background = currentEngine.color;
+        tag.style.display = "inline-block";
+
+        input.value = "";
+        backspaceCount = 0;
+
+        setTimeout(updatePadding, 0);
+    }
+
+    updateEngineVisibility();
+});
+
+/* KEY HANDLING */
+input.addEventListener("keydown", (e) => {
+
+    if (e.key === "Enter") {
+        const query = input.value.trim();
+        if (!query) return;
+
+        if (currentEngine && currentEngine === engines.all) {
+            Object.entries(engines).forEach(([key, engine]) => {
+                if (key === "all") return;
+                window.open(engine.url + encodeURIComponent(query), "_blank");
+            });
+            return;
+        }
+
+        const url = currentEngine
+            ? currentEngine.url
+            : "https://www.google.com/search?q=";
+
+        window.location.href = url + encodeURIComponent(query);
+    }
+
+    if (e.key === "Backspace") {
+        if (input.value.length > 0) {
+            backspaceCount = 0;
+            return;
+        }
+
+        backspaceCount++;
+
+        if (backspaceCount >= 2 && currentEngine) {
+            currentEngine = null;
+            tag.style.display = "none";
+            backspaceCount = 0;
+            updatePadding();
+            updateEngineVisibility();
+        }
+    } else {
+        backspaceCount = 0;
+    }
+});
+</script>
+
+</body>
+</html>
